@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Archive Backup Portal</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --surface: #ffffff;
+      --text: #18202c;
+      --muted: #5c6778;
+      --accent: #1a73e8;
+      --accent-hover: #1557b0;
+      --border: #dce2ec;
+      --soft: #eef3fa;
+      --ok-bg: #e6f4ea;
+      --ok-text: #137333;
+      --warn-bg: #fef7e0;
+      --warn-text: #8a5300;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 6px 20px rgba(24, 32, 44, 0.06);
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .title { margin: 0; font-size: 1.15rem; font-weight: 700; }
+    .subtitle { margin: 3px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .auth-box { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      font-size: 0.82rem;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--soft);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button {
+      border: none;
+      border-radius: 9px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+      touch-action: manipulation;
+    }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: 0.48; cursor: not-allowed; }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.secondary:hover:not(:disabled) { background: var(--soft); }
+    .notice {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      font-size: 0.84rem;
+      line-height: 1.4;
+    }
+    .field { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+    .field input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+    .dropzone {
+      margin-top: 16px;
+      border: 2px dashed #9ab2d8;
+      border-radius: 14px;
+      padding: 28px 16px;
+      text-align: center;
+      background: #fafcff;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone.active { border-color: var(--accent); background: var(--soft); }
+    .dropzone strong { display: block; font-size: 1rem; margin-bottom: 4px; }
+    .dropzone p { margin: 0 0 14px; font-size: 0.88rem; color: var(--muted); }
+    .actions { margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .queue { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .row {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.88rem;
+    }
+    .row-main { min-width: 0; }
+    .row-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .row-sub { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .badge {
+      font-size: 0.78rem;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--soft);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok-text); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div>
+        <h1 class="title">Archive Backup</h1>
+        <p class="subtitle">Mobile &amp; desktop backup portal</p>
+      </div>
+      <div class="auth-box">
+        <span id="accountPill" class="pill" style="display:none;"></span>
+        <button id="signInBtn" type="button">Sign in with Google</button>
+        <button id="signOutBtn" type="button" class="secondary" style="display:none;">Sign out</button>
+      </div>
+    </div>
+
+    <div id="configBanner" class="notice">
+      <strong>Storage not connected yet:</strong> Site layout is ready to publish. Once you set up your Google Cloud OAuth Client ID and Archive bucket, we will plug them into the script below.
+    </div>
+
+    <div class="field">
+      <label for="prefixInput">Backup folder path (optional)</label>
+      <input id="prefixInput" type="text" placeholder="e.g. phone-backup/2026-12/" />
+    </div>
+
+    <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Drag and drop files or select files">
+      <strong>Drag &amp; drop files here</strong>
+      <p>Or tap below to pick files from your phone or computer</p>
+      <input id="fileInput" type="file" multiple hidden />
+      <button id="pickBtn" type="button" class="secondary">Select Files</button>
+    </div>
+
+    <div class="actions">
+      <button id="pushBtn" type="button" disabled>Push to Cloud Archive</button>
+      <button id="clearBtn" type="button" class="secondary" disabled>Clear</button>
+    </div>
+
+    <div id="queue" class="queue"></div>
+  </div>
+
+  <script>
+    // Placeholder config until Google Cloud Storage setup
+    const CONFIG = {
+      clientId: "",
+      bucketName: "",
+      storageClass: "ARCHIVE"
+    };
+
+    let signedInUser = null;
+    let accessToken = null;
+    let tokenClient = null;
+    let items = [];
+
+    const signInBtn = document.getElementById("signInBtn");
+    const signOutBtn = document.getElementById("signOutBtn");
+    const accountPill = document.getElementById("accountPill");
+    const configBanner = document.getElementById("configBanner");
+    const prefixInput = document.getElementById("prefixInput");
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const pickBtn = document.getElementById("pickBtn");
+    const pushBtn = document.getElementById("pushBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const queueEl = document.getElementById("queue");
+
+    function initAuthClient() {
+      if (!CONFIG.clientId || !window.google?.accounts?.oauth2) return;
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: CONFIG.clientId,
+        scope: "https://www.googleapis.com/auth/devstorage.read_write https://www.googleapis.com/auth/userinfo.email",
+        callback: async (resp) => {
+          if (resp.error) {
+            alert("Sign-in failed: " + resp.error);
+            return;
+          }
+          accessToken = resp.access_token;
+          signedInUser = "Signed in";
+          try {
+            const r = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+              headers: { Authorization: "Bearer " + accessToken }
+            });
+            if (r.ok) {
+              const profile = await r.json();
+              if (profile.email) signedInUser = profile.email;
+            }
+          } catch (_) {}
+          syncAuthUI();
+        }
+      });
+    }
+
+    window.addEventListener("load", () => {
+      if (CONFIG.clientId && CONFIG.bucketName) {
+        configBanner.style.display = "none";
+      }
+      initAuthClient();
+      syncButtons();
+    });
+
+    function syncAuthUI() {
+      if (signedInUser) {
+        accountPill.textContent = signedInUser;
+        accountPill.style.display = "inline-block";
+        signInBtn.style.display = "none";
+        signOutBtn.style.display = "inline-block";
+      } else {
+        accountPill.style.display = "none";
+        signInBtn.style.display = "inline-block";
+        signOutBtn.style.display = "none";
+      }
+      syncButtons();
+    }
+
+    signInBtn.addEventListener("click", () => {
+      if (!CONFIG.clientId) {
+        signedInUser = "Preview mode (no Client ID set)";
+        syncAuthUI();
+        return;
+      }
+      if (!tokenClient) initAuthClient();
+      if (tokenClient) tokenClient.requestAccessToken({ prompt: "" });
+    });
+
+    signOutBtn.addEventListener("click", () => {
+      if (accessToken && window.google?.accounts?.oauth2) {
+        google.accounts.oauth2.revoke(accessToken, () => {});
+      }
+      accessToken = null;
+      signedInUser = null;
+      syncAuthUI();
+    });
+
+    pickBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      fileInput.click();
+    });
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        fileInput.click();
+      }
+    });
+
+    ["dragenter", "dragover"].forEach((ev) => {
+      dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropzone.classList.add("active");
+      });
+    });
+
+    ["dragleave", "drop"].forEach((ev) => {
+      dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("active");
+      });
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      if (e.dataTransfer?.files?.length) {
+        addFiles(Array.from(e.dataTransfer.files));
+      }
+    });
+
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files?.length) {
+        addFiles(Array.from(e.target.files));
+        fileInput.value = "";
+      }
+    });
+
+    function addFiles(fileList) {
+      for (const file of fileList) {
+        items.push({ file, state: "Queued", done: false });
+      }
+      renderQueue();
+      syncButtons();
+    }
+
+    clearBtn.addEventListener("click", () => {
+      items = [];
+      renderQueue();
+      syncButtons();
+    });
+
+    function syncButtons() {
+      pushBtn.disabled = items.filter((x) => !x.done).length === 0;
+      clearBtn.disabled = items.length === 0;
+    }
+
+    function formatSize(bytes) {
+      if (!bytes) return "0 B";
+      const units = ["B", "KB", "MB", "GB", "TB"];
+      const idx = Math.floor(Math.log(bytes) / Math.log(1024));
+      return (bytes / Math.pow(1024, idx)).toFixed(1) + " " + units[idx];
+    }
+
+    function escapeHtml(text) {
+      return String(text).replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[ch]));
+    }
+
+    function renderQueue() {
+      queueEl.innerHTML = "";
+      for (const item of items) {
+        const div = document.createElement("div");
+        div.className = "row";
+        div.innerHTML = `
+          <div class="row-main">
+            <div class="row-name">${escapeHtml(item.file.name)}</div>
+            <div class="row-sub">${formatSize(item.file.size)}</div>
+          </div>
+          <span class="badge ${item.done ? "ok" : ""}">${escapeHtml(item.state)}</span>
+        `;
+        queueEl.appendChild(div);
+      }
+    }
+
+    pushBtn.addEventListener("click", async () => {
+      if (!CONFIG.clientId || !CONFIG.bucketName || !accessToken) {
+        alert("Layout preview only: connect your Google Cloud OAuth Client ID, Archive bucket, and sign-in token to upload real files.");
+        return;
+      }
+
+      pushBtn.disabled = true;
+      const cleanPrefix = prefixInput.value.trim().replace(/^\/+/, "");
+      const prefix = cleanPrefix ? cleanPrefix.replace(/\/?$/, "/") : "";
+
+      for (const item of items) {
+        if (item.done) continue;
+        item.state = "Uploading...";
+        renderQueue();
+
+        try {
+          const objectName = prefix + item.file.name;
+          const boundary = "archive_boundary_778899";
+          const metadata = { name: objectName, storageClass: CONFIG.storageClass };
+          const body = new Blob([
+            `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,
+            JSON.stringify(metadata),
+            `\r\n--${boundary}\r\nContent-Type: ${item.file.type || "application/octet-stream"}\r\n\r\n`,
+            item.file,
+            `\r\n--${boundary}--`
+          ]);
+
+          const resp = await fetch(
+            `https://storage.googleapis.com/upload/storage/v1/b/${encodeURIComponent(CONFIG.bucketName)}/o?uploadType=multipart`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: "Bearer " + accessToken,
+                "Content-Type": "multipart/related; boundary=" + boundary
+              },
+              body
+            }
+          );
+
+          if (!resp.ok) throw new Error("Upload failed (" + resp.status + ")");
+
+          item.done = true;
+          item.state = "Archived";
+        } catch (err) {
+          item.state = err.message || "Error";
+        }
+        renderQueue();
+      }
+      syncButtons();
+    });
+  </script>
+</body>
+</html>
